@@ -1,0 +1,23 @@
+# Render Blueprint for the API. Frontend goes on Vercel (see README).
+services:
+  - type: web
+    name: truck-weather-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn config.wsgi --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: NUM_PROXIES
+        value: "1"
+      - key: MAPBOX_TOKEN
+        sync: false        # secret: enter it in the Render dashboard
+      - key: CORS_ORIGINS
+        sync: false        # your Vercel URL, e.g. https://truck-weather.vercel.app

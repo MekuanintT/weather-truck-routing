@@ -1,0 +1,13 @@
+line-length = 110
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "SIM"]
+# E501: long lines are handled by the formatter-free style used here; B008: DRF/Django idioms;
+# UP006/7/35/45: typing style is kept consistent with `from typing import ...` across the codebase;
+# UP017: `timezone.utc` is used deliberately and reads clearly.
+ignore = ["E501", "B008", "UP006", "UP007", "UP035", "UP045", "UP017", "UP037"]
+
+[lint.per-file-ignores]
+# Tests use short geometric names (O, D, l) and zip equal-length fixtures.
+"apps/tests/*" = ["E741", "B905"]

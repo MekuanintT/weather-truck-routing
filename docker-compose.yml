@@ -1,0 +1,35 @@
+# Run everything locally:  cp .env.example .env  (add MAPBOX_TOKEN + VITE_MAPBOX_TOKEN)  then  docker compose up --build
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0   # shared weather cache across workers
+      DJANGO_DEBUG: "1"
+    ports: ["8000:8000"]
+    depends_on:
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000/api}
+        VITE_MAPBOX_TOKEN: ${VITE_MAPBOX_TOKEN}
+    ports: ["5173:80"]
+    depends_on:
+      backend: { condition: service_healthy }
