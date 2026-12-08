@@ -90,6 +90,7 @@ cd frontend && npx tsc --noEmit && npm test && npm run build
 | `REDIS_URL` | backend | Optional shared weather cache. Only set it when Redis is running; if Redis is down the API keeps working, with caching and rate limiting skipped (a warning is logged). |
 | `TRUCK_DURATION_FACTOR` | backend | Default `1.15`. |
 | `WEATHER_CACHE_TTL_S` | backend | Default `1800`. |
+| `OPEN_METEO_API_KEY` | backend | Optional paid Open-Meteo key. The free tier is limited per IP address and Render's free instances share IPs, so rate-limit errors can happen; the backend retries twice, and a key removes the problem. |
 | `API_THROTTLE` / `NUM_PROXIES` | backend | Rate limit (default `60/min`). Set `NUM_PROXIES=1` behind a proxy. |
 | `LOG_LEVEL` | backend | Default `INFO`. |
 | `VITE_API_URL` | frontend | API base URL, for example `http://localhost:8000/api`. |

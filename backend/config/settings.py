@@ -95,6 +95,8 @@ REST_FRAMEWORK = {
 MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN", "")
 TRUCK_DURATION_FACTOR = float(os.environ.get("TRUCK_DURATION_FACTOR", "1.15"))
 WEATHER_CACHE_TTL_S = int(os.environ.get("WEATHER_CACHE_TTL_S", "1800"))
+# Optional paid Open-Meteo key (uses customer-api.open-meteo.com). Free tier is limited per IP.
+OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")
 
 LOGGING = {
     "version": 1,

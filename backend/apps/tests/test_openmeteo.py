@@ -214,7 +214,7 @@ def test_upstream_errors_become_upstream_error():
         _client(lambda r: httpx.Response(200, text="<html>")).series_map([(42, -100)])
 
 
-def test_rate_limit_has_a_readable_message_and_is_not_retried():
+def test_rate_limit_is_retried_then_reported_readably():
     calls = []
 
     def handler(r):
@@ -222,7 +222,19 @@ def test_rate_limit_has_a_readable_message_and_is_not_retried():
         return httpx.Response(429, json={"reason": "Too many requests"})
     with pytest.raises(UpstreamError, match="rate limit"):
         _client(handler).series_map([(40, -100)])
-    assert len(calls) == 1
+    assert len(calls) == 3      # first try + 2 retries
+
+
+def test_rate_limit_that_clears_is_recovered_from():
+    calls = []
+
+    def handler(r):
+        calls.append(r)
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"Retry-After": "1"}, json={"reason": "Too many requests"})
+        return httpx.Response(200, json=_loc())
+    smap = _client(handler).series_map([(40, -100)])
+    assert len(calls) == 2 and key_for(40, -100) in smap
 
 
 def test_transient_failures_are_retried_once():

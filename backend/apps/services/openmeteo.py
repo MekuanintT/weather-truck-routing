@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -33,6 +34,11 @@ from .http import get_with_retry
 logger = logging.getLogger(__name__)
 
 URL = "https://api.open-meteo.com/v1/forecast"
+COMMERCIAL_URL = "https://customer-api.open-meteo.com/v1/forecast"
+# The free tier is limited per IP address, and shared hosts (Render's free plan) share IPs, so a 429
+# is often momentary. Wait and retry a couple of times before giving up.
+RATE_LIMIT_RETRIES = 2
+MAX_RETRY_WAIT_S = 8.0
 # Forecast days are counted from 00:00 UTC today. 9 days guarantees at least 192 h ahead of "now",
 # enough for the latest allowed departure (5 days) plus the 48-hour heatmap and its final hour.
 FORECAST_DAYS = 9
@@ -45,6 +51,15 @@ Weather = Tuple[float, float, float]   # (wind mph, rain in/hr, snow in/hr)
 _WIND_TO_MPH = {"mp/h": 1.0, "mph": 1.0, "km/h": 0.621371192, "kmh": 0.621371192,
                 "m/s": 2.236936292, "ms": 2.236936292, "kn": 1.150779448, "kt": 1.150779448}
 _LENGTH_TO_INCH = {"inch": 1.0, "in": 1.0, "mm": 1 / 25.4, "cm": 1 / 2.54}
+
+
+def _rate_limit_wait(resp: httpx.Response, attempt: int) -> float:
+    """Seconds to wait after a 429: the Retry-After header when present, else 3s, 6s, ..."""
+    try:
+        wait = float(resp.headers.get("Retry-After", ""))
+    except ValueError:
+        wait = 3.0 * (attempt + 1)
+    return max(0.5, min(wait, MAX_RETRY_WAIT_S))
 
 
 def key_for(lat: float, lon: float) -> CellKey:
@@ -151,8 +166,18 @@ class OpenMeteoClient:
             "precipitation_unit": "inch", "timezone": "UTC",
             "forecast_days": FORECAST_DAYS,
         }
+        api_key = getattr(settings, "OPEN_METEO_API_KEY", "")
+        url = COMMERCIAL_URL if api_key else URL
+        if api_key:
+            params["apikey"] = api_key
         try:
-            resp = get_with_retry(self.http, URL, params)
+            for attempt in range(RATE_LIMIT_RETRIES + 1):
+                resp = get_with_retry(self.http, url, params)
+                if resp.status_code != 429 or attempt == RATE_LIMIT_RETRIES:
+                    break
+                wait = _rate_limit_wait(resp, attempt)
+                logger.warning("Open-Meteo rate limited (attempt %d); retrying in %.1fs", attempt + 1, wait)
+                time.sleep(wait)
         except httpx.HTTPError as exc:
             raise UpstreamError(f"Could not reach Open-Meteo: {exc}") from exc
         if resp.status_code == 429:
